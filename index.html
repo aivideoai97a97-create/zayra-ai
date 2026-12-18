@@ -1,0 +1,48 @@
+<!doctype html><html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nova AI</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3f6fb,#101828);--card:light-dark(#fff,#1d2940);--ink:light-dark(#14213d,#eef2ff);--a:#4f46e5}
+*{box-sizing:border-box}body{margin:0 auto;max-width:720px;padding:16px;font:16px/1.6 'Noto Sans Devanagari',system-ui;background:var(--bg);color:var(--ink)}
+nav{display:flex;gap:6px;margin-bottom:12px}button,select,textarea{font:inherit;padding:10px;border-radius:10px;border:1px solid #8886;background:var(--card);color:inherit}
+button{cursor:pointer}nav button{flex:1}.on,.go{background:var(--a);color:#fff}textarea{width:100%;margin:8px 0}
+.msg{background:var(--card);padding:12px;border-radius:14px;margin:8px 0;white-space:pre-wrap;overflow-wrap:anywhere}.me{margin-left:15%;border:1px solid var(--a)}
+img,video,audio{max-width:100%;margin-top:8px}section{display:none}section.show{display:block}a{color:inherit;display:block}
+</style></head><body>
+<h1>Nova AI</h1>
+<nav><button data-t="chat" class="on">चैट</button><button data-t="image">इमेज</button><button data-t="video">वीडियो</button><button data-t="tts">आवाज़</button></nav>
+<section id="chat" class="show"><select id="ver"><option value="1">Nova 1 (तेज़)</option><option value="2">Nova 2 (संतुलित)</option><option value="3">Nova 3 (गहरी सोच)</option></select>
+<label><input type="checkbox" id="search"> वेब सर्च</label><div id="log"></div></section>
+<section id="image"><div id="imgOut"></div></section>
+<section id="video"><select id="min"><option value="1">1 मिनट</option><option value="2">2 मिनट</option><option value="3">3 मिनट</option></select>
+<select id="ratio"><option>16:9</option><option>9:16</option></select><div id="vidOut"></div></section>
+<section id="tts"><div id="ttsOut"></div></section>
+<p id="voiceRow" hidden>आवाज़: <select id="voice"></select></p>
+<textarea id="input" rows="3" placeholder="यहाँ लिखें..."></textarea><button class="go" id="go">भेजें</button> <span id="status" role="status"></span>
+<script>
+const $=id=>document.getElementById(id);let tab='chat',history=[];
+const el=(tag,parent,props)=>parent.appendChild(Object.assign(document.createElement(tag),props));
+async function api(url,body){const r=await fetch(url,body&&{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json();if(!r.ok)throw Error(j.error||'गड़बड़ हुई');return j}
+api('/api/voices').then(v=>v.forEach((n,i)=>el('option',$('voice'),{value:n,textContent:(i+1)+'. '+n})));
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;document.querySelectorAll('nav button,section').forEach(x=>x.classList.remove('on','show'));b.classList.add('on');$(tab).classList.add('show');$('voiceRow').hidden=!['video','tts'].includes(tab)});
+$('go').onclick=async()=>{
+ const t=$('input').value.trim();if(!t)return;$('go').disabled=true;$('status').textContent='बन रहा है...';
+ try{
+  if(tab==='chat'){
+   const messages=[...history,{role:'user',text:t}];el('div',$('log'),{className:'msg me',textContent:t});
+   const r=await api('/api/chat',{messages,version:$('ver').value,search:$('search').checked});
+   history=[...messages,{role:'model',text:r.text}];
+   const d=el('div',$('log'),{className:'msg',textContent:r.text});
+   r.sources.forEach(s=>el('a',d,{href:s.uri,textContent:s.title,target:'_blank',rel:'noopener'}));
+  }else if(tab==='image'){
+   const r=await api('/api/image',{prompt:t});el('img',$('imgOut'),{src:r.url,alt:t});el('a',$('imgOut'),{href:r.url,download:'nova.png',textContent:'डाउनलोड'});
+  }else if(tab==='tts'){
+   const r=await api('/api/tts',{text:t,voice:$('voice').value});el('audio',$('ttsOut'),{src:r.url,controls:true});
+  }else{
+   const {id}=await api('/api/video',{topic:t,minutes:+$('min').value,voice:$('voice').value,ratio:$('ratio').value});
+   for(;;){await new Promise(r=>setTimeout(r,5000));const j=await api('/api/job/'+id);if(j.error)throw Error(j.error);$('status').textContent=j.status;if(j.done)break}
+   el('video',$('vidOut'),{src:'/file/'+id,controls:true});el('a',$('vidOut'),{href:'/file/'+id,download:'nova.mp4',textContent:'डाउनलोड'});
+  }
+  $('input').value='';$('status').textContent='';
+ }catch(e){$('status').textContent=e.message}
+ $('go').disabled=false;
+};
+</script></body></html>
