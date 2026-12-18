@@ -1,7 +1,7 @@
 <!doctype html><html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Zayra AI</title>
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#f3f6fb,#101828);--card:light-dark(#fff,#1d2940);--ink:light-dark(#14213d,#eef2ff);--a:#4f46e5}
-*{box-sizing:border-box}body{margin:0 auto;max-width:720px;padding:16px;font:16px/1.6 'Noto Sans Devanagari',system-ui;background:var(--bg);color:var(--ink)}
+*{box-sizing:border-box}body{margin:0 auto;max-width:720px;padding:16px 16px 110px;font:16px/1.6 'Noto Sans Devanagari',system-ui;background:var(--bg);color:var(--ink)}
 nav{display:flex;gap:6px;margin-bottom:12px}button,select,textarea{font:inherit;padding:10px;border-radius:10px;border:1px solid #8886;background:var(--card);color:inherit}
 button{cursor:pointer}nav button{flex:1}.on,.go{background:var(--a);color:#fff}textarea{width:100%;margin:8px 0}
 .msg{background:var(--card);padding:12px;border-radius:14px;margin:8px 0;white-space:pre-wrap;overflow-wrap:anywhere}.me{margin-left:15%;border:1px solid var(--a)}
@@ -16,9 +16,16 @@ img,video,audio{max-width:100%;margin-top:8px}section{display:none}section.show{
 <select id="ratio"><option>16:9</option><option>9:16</option></select><div id="vidOut"></div></section>
 <section id="tts"><div id="ttsOut"></div></section>
 <p id="voiceRow" hidden>आवाज़: <select id="voice"></select></p>
-<textarea id="input" rows="3" placeholder="यहाँ लिखें..."></textarea><button class="go" id="go">भेजें</button> <span id="status" role="status"></span>
+<div style="position:fixed;left:0;right:0;bottom:0;background:var(--card);padding:10px;display:flex;gap:8px;align-items:center;box-shadow:0 -2px 12px #0003">
+<button id="mic" title="बोलकर लिखें" style="font-size:22px;border-radius:50%;width:52px;height:52px">🎤</button>
+<textarea id="input" rows="1" placeholder="यहाँ लिखें या बोलें..." style="flex:1;margin:0;border-radius:24px"></textarea>
+<button id="speakToggle" title="वॉइस में जवाब" style="font-size:20px;border-radius:50%;width:52px;height:52px">🔊</button>
+<button class="go" id="go" style="border-radius:24px">भेजें</button></div><span id="status" role="status"></span>
 <script>
-const $=id=>document.getElementById(id);let tab='chat',history=[];
+const $=id=>document.getElementById(id);let tab='chat',history=[],speakOn=true;
+function speakText(t){if(!speakOn||!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='hi-IN';u.rate=1;speechSynthesis.speak(u)}
+$('speakToggle').onclick=()=>{speakOn=!speakOn;$('speakToggle').textContent=speakOn?'🔊':'🔇';if(!speakOn)speechSynthesis.cancel()};
+$('mic').onclick=()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){$('status').textContent='इस ब्राउज़र में वॉइस नहीं है, Chrome खोलो';return}const r=new SR();r.lang='hi-IN';r.interimResults=true;$('mic').textContent='🔴';r.onresult=e=>{$('input').value=[...e.results].map(x=>x[0].transcript).join('')};r.onend=()=>{$('mic').textContent='🎤';if($('input').value.trim())$('go').click()};r.onerror=()=>{$('mic').textContent='🎤'};r.start()};
 const el=(tag,parent,props)=>parent.appendChild(Object.assign(document.createElement(tag),props));
 async function api(url,body){const r=await fetch(url,body&&{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json();if(!r.ok)throw Error(j.error||'गड़बड़ हुई');return j}
 api('/api/voices').then(v=>v.forEach((n,i)=>el('option',$('voice'),{value:n,textContent:(i+1)+'. '+n})));
@@ -30,7 +37,7 @@ $('go').onclick=async()=>{
    const messages=[...history,{role:'user',text:t}];el('div',$('log'),{className:'msg me',textContent:t});
    const r=await api('/api/chat',{messages,version:$('ver').value,search:$('search').checked});
    history=[...messages,{role:'model',text:r.text}];
-   const d=el('div',$('log'),{className:'msg',textContent:r.text});
+   const d=el('div',$('log'),{className:'msg',textContent:r.text});speakText(r.text);const sb=el('button',d,{textContent:'🔊 सुनें'});sb.onclick=()=>speakText(r.text);
    r.sources.forEach(s=>el('a',d,{href:s.uri,textContent:s.title,target:'_blank',rel:'noopener'}));
   }else if(tab==='image'){
    const r=await api('/api/image',{prompt:t});el('img',$('imgOut'),{src:r.url,alt:t});el('a',$('imgOut'),{href:r.url,download:'nova.png',textContent:'डाउनलोड'});
