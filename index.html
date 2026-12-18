@@ -35,18 +35,25 @@ $('go').onclick=async()=>{
  try{
   if(tab==='chat'){
    const messages=[...history,{role:'user',text:t}];el('div',$('log'),{className:'msg me',textContent:t});
-   const r=await api('/api/chat',{messages,version:$('ver').value,search:$('search').checked});
+   let r;try{r=await api('/api/chat',{messages,version:$('ver').value,search:$('search').checked})}catch(e){const q=encodeURIComponent('Hindi mein jawab do: '+t);const tx=await (await fetch('https://text.pollinations.ai/'+q)).text();r={text:tx,sources:[]}}
    history=[...messages,{role:'model',text:r.text}];
    const d=el('div',$('log'),{className:'msg',textContent:r.text});speakText(r.text);const sb=el('button',d,{textContent:'🔊 सुनें'});sb.onclick=()=>speakText(r.text);
    r.sources.forEach(s=>el('a',d,{href:s.uri,textContent:s.title,target:'_blank',rel:'noopener'}));
   }else if(tab==='image'){
-   const r=await api('/api/image',{prompt:t});el('img',$('imgOut'),{src:r.url,alt:t});el('a',$('imgOut'),{href:r.url,download:'nova.png',textContent:'डाउनलोड'});
+   const url='https://image.pollinations.ai/prompt/'+encodeURIComponent(t)+'?width=1024&height=1024&nologo=true';
+   el('img',$('imgOut'),{src:url,alt:t});el('a',$('imgOut'),{href:url,download:'zayra.png',textContent:'डाउनलोड'});speakText('इमेज बन रही है');
   }else if(tab==='tts'){
    const r=await api('/api/tts',{text:t,voice:$('voice').value});el('audio',$('ttsOut'),{src:r.url,controls:true});
   }else{
-   const {id}=await api('/api/video',{topic:t,minutes:+$('min').value,voice:$('voice').value,ratio:$('ratio').value});
-   for(;;){await new Promise(r=>setTimeout(r,5000));const j=await api('/api/job/'+id);if(j.error)throw Error(j.error);$('status').textContent=j.status;if(j.done)break}
-   el('video',$('vidOut'),{src:'/file/'+id,controls:true});el('a',$('vidOut'),{href:'/file/'+id,download:'nova.mp4',textContent:'डाउनलोड'});
+   speakText('वीडियो बन रहा है');
+   const cv=document.createElement('canvas');cv.width=$('ratio').value==='9:16'?720:1280;cv.height=$('ratio').value==='9:16'?1280:720;
+   const cx=cv.getContext('2d');const imgs=[];
+   for(let i=0;i<3;i++){const im=new Image();im.crossOrigin='anonymous';im.src='https://image.pollinations.ai/prompt/'+encodeURIComponent(t+' scene '+(i+1))+'?width='+cv.width+'&height='+cv.height+'&nologo=true&seed='+(i+7);await new Promise((res,rej)=>{im.onload=res;im.onerror=res});imgs.push(im)}
+   const stream=cv.captureStream(30);const rec=new MediaRecorder(stream,{mimeType:'video/webm'});const chunks=[];rec.ondataavailable=e=>chunks.push(e.data);
+   const done=new Promise(r=>rec.onstop=r);rec.start();const start=Date.now();
+   await new Promise(r=>{const tick=()=>{const elap=(Date.now()-start)/1000;const idx=Math.min(2,Math.floor(elap/4));const im=imgs[idx];cx.fillStyle='#000';cx.fillRect(0,0,cv.width,cv.height);if(im&&im.width)cx.drawImage(im,0,0,cv.width,cv.height);cx.fillStyle='rgba(0,0,0,.45)';cx.fillRect(0,cv.height-90,cv.width,90);cx.fillStyle='#fff';cx.font='bold 34px sans-serif';cx.textAlign='center';cx.fillText(t.slice(0,60),cv.width/2,cv.height-38);if(elap<12)requestAnimationFrame(tick);else r()};tick()});
+   rec.stop();await done;const url=URL.createObjectURL(new Blob(chunks,{type:'video/webm'}));
+   el('video',$('vidOut'),{src:url,controls:true});el('a',$('vidOut'),{href:url,download:'zayra-video.webm',textContent:'वीडियो डाउनलोड'});speakText('वीडियो तैयार है');
   }
   $('input').value='';$('status').textContent='';
  }catch(e){$('status').textContent=e.message}
