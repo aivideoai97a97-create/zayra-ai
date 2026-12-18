@@ -23,7 +23,7 @@ img,video,audio{max-width:100%;margin-top:8px}section{display:none}section.show{
 <button class="go" id="go" style="border-radius:24px">भेजें</button></div><span id="status" role="status"></span>
 <script>
 const $=id=>document.getElementById(id);let tab='chat',history=[],speakOn=true;
-function speakText(t){if(!speakOn||!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='hi-IN';u.rate=1;speechSynthesis.speak(u)}
+function speakText(t){if(!speakOn||!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='hi-IN';u.rate=0.95;u.pitch=0.7;const vs=speechSynthesis.getVoices();const mv=vs.find(v=>/hi/i.test(v.lang)&&/male|ravi|hemant|madhur/i.test(v.name))||vs.find(v=>/hi/i.test(v.lang));if(mv)u.voice=mv;speechSynthesis.speak(u)}
 $('speakToggle').onclick=()=>{speakOn=!speakOn;$('speakToggle').textContent=speakOn?'🔊':'🔇';if(!speakOn)speechSynthesis.cancel()};
 $('mic').onclick=()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){$('status').textContent='इस ब्राउज़र में वॉइस नहीं है, Chrome खोलो';return}const r=new SR();r.lang='hi-IN';r.interimResults=true;$('mic').textContent='🔴';r.onresult=e=>{$('input').value=[...e.results].map(x=>x[0].transcript).join('')};r.onend=()=>{$('mic').textContent='🎤';if($('input').value.trim())$('go').click()};r.onerror=()=>{$('mic').textContent='🎤'};r.start()};
 const el=(tag,parent,props)=>parent.appendChild(Object.assign(document.createElement(tag),props));
