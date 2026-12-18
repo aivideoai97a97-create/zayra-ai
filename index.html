@@ -45,7 +45,9 @@ $('go').onclick=async()=>{
   }else if(tab==='tts'){
    const r=await api('/api/tts',{text:t,voice:$('voice').value});el('audio',$('ttsOut'),{src:r.url,controls:true});
   }else{
-   speakText('वीडियो बन रहा है');
+   speakText('हाँ ठीक है, मैं इस्लामिक वीडियो बना रहा हूँ। पहले रिसर्च कर रहा हूँ।');
+   let research='';try{research=await (await fetch('https://text.pollinations.ai/'+encodeURIComponent('Hindi mein 3 line research/script do is topic par: '+t))).text()}catch(e){}
+   if(research){el('div',$('vidOut'),{className:'msg',textContent:research});speakText(research.slice(0,300))}
    const cv=document.createElement('canvas');cv.width=$('ratio').value==='9:16'?720:1280;cv.height=$('ratio').value==='9:16'?1280:720;
    const cx=cv.getContext('2d');const imgs=[];
    for(let i=0;i<3;i++){const im=new Image();im.crossOrigin='anonymous';im.src='https://image.pollinations.ai/prompt/'+encodeURIComponent(t+', scene '+(i+1)+', ultra detailed, photorealistic cinematic, sharp, beautiful lighting')+'?width='+cv.width+'&height='+cv.height+'&nologo=true&seed='+(i+7);await new Promise((res,rej)=>{im.onload=res;im.onerror=res});imgs.push(im)}
@@ -53,7 +55,7 @@ $('go').onclick=async()=>{
    const done=new Promise(r=>rec.onstop=r);rec.start();const start=Date.now();
    await new Promise(r=>{const tick=()=>{const elap=(Date.now()-start)/1000;const idx=Math.floor(elap/10)%3;const im=imgs[idx];cx.fillStyle='#000';cx.fillRect(0,0,cv.width,cv.height);if(im&&im.width)cx.drawImage(im,0,0,cv.width,cv.height);cx.fillStyle='rgba(0,0,0,.45)';cx.fillRect(0,cv.height-90,cv.width,90);cx.fillStyle='#fff';cx.font='bold 34px sans-serif';cx.textAlign='center';cx.fillText(t.slice(0,60),cv.width/2,cv.height-38);if(elap<(+$('min').value))requestAnimationFrame(tick);else r()};tick()});
    rec.stop();await done;const url=URL.createObjectURL(new Blob(chunks,{type:'video/webm'}));
-   el('video',$('vidOut'),{src:url,controls:true});el('a',$('vidOut'),{href:url,download:'zayra-video.webm',textContent:'वीडियो डाउनलोड'});speakText('वीडियो तैयार है');
+   const vv=el('video',$('vidOut'),{src:url,controls:true});vv.style.width='100%';vv.style.minHeight='220px';vv.style.background='#000';el('a',$('vidOut'),{href:url,download:'zayra-video.webm',textContent:'वीडियो डाउनलोड'});speakText('वीडियो तैयार है');
   }
   $('input').value='';$('status').textContent='';
  }catch(e){$('status').textContent=e.message}
